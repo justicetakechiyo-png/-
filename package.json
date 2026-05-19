@@ -1,0 +1,13 @@
+{
+  "name": "calendar-scheduler",
+  "version": "1.0.0",
+  "description": "Google Calendar 空き時間確認 & 日程調整メッセージ生成ツール",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "dependencies": {
+    "express": "^4.18.0",
+    "googleapis": "^140.0.0"
+  }
+}

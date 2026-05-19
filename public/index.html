@@ -1,0 +1,646 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>📅 Calendar Scheduler</title>
+<style>
+  :root {
+    --bg: #0f1117;
+    --surface: #1a1d27;
+    --surface2: #22253a;
+    --border: #2e3250;
+    --accent: #4f8ef7;
+    --accent2: #7c6af7;
+    --glow: rgba(79,142,247,0.25);
+    --text: #e8eaf6;
+    --text2: #8892b0;
+    --night-color: #7c6af7;
+    --noon-color: #f7a544;
+    --sat-color: #44c9a0;
+    --danger: #f76f6f;
+    --radius: 14px;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+    min-height: 100vh;
+    padding: 24px 16px 60px;
+  }
+
+  .container { max-width: 720px; margin: 0 auto; }
+
+  /* Header */
+  .header {
+    text-align: center;
+    margin-bottom: 32px;
+    padding-top: 12px;
+  }
+  .header h1 {
+    font-size: 1.8rem;
+    font-weight: 700;
+    background: linear-gradient(135deg, var(--accent), var(--accent2));
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+    margin-bottom: 6px;
+  }
+  .header p { color: var(--text2); font-size: 0.9rem; }
+
+  /* Auth banner */
+  .auth-banner {
+    display: none;
+    background: linear-gradient(135deg, #1e1a2e, #1a1d27);
+    border: 1px solid var(--accent2);
+    border-radius: var(--radius);
+    padding: 20px 24px;
+    margin-bottom: 24px;
+    box-shadow: 0 0 24px rgba(124,106,247,0.15);
+  }
+  .auth-banner.show { display: flex; align-items: center; gap: 16px; }
+  .auth-banner .icon { font-size: 2rem; }
+  .auth-banner p { color: var(--text2); font-size: 0.9rem; line-height: 1.6; flex: 1; }
+  .auth-btn {
+    display: inline-flex; align-items: center; gap: 8px;
+    background: linear-gradient(135deg, var(--accent), var(--accent2));
+    color: #fff;
+    text-decoration: none;
+    padding: 10px 20px;
+    border-radius: 8px;
+    font-weight: 600;
+    font-size: 0.9rem;
+    white-space: nowrap;
+    box-shadow: 0 0 16px var(--glow);
+    transition: opacity .2s;
+  }
+  .auth-btn:hover { opacity: .85; }
+
+  /* Card */
+  .card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 24px;
+    margin-bottom: 20px;
+  }
+  .card-title {
+    font-size: 0.8rem;
+    font-weight: 600;
+    letter-spacing: .08em;
+    text-transform: uppercase;
+    color: var(--text2);
+    margin-bottom: 18px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  /* Form grid */
+  .form-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 16px;
+    margin-bottom: 16px;
+  }
+  @media (max-width: 480px) { .form-grid { grid-template-columns: 1fr; } }
+
+  .field label {
+    display: block;
+    font-size: 0.78rem;
+    color: var(--text2);
+    margin-bottom: 6px;
+    font-weight: 500;
+  }
+  .field input, .field select {
+    width: 100%;
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 9px 12px;
+    color: var(--text);
+    font-size: 0.9rem;
+    outline: none;
+    transition: border-color .2s, box-shadow .2s;
+    appearance: none;
+    -webkit-appearance: none;
+  }
+  .field input:focus, .field select:focus {
+    border-color: var(--accent);
+    box-shadow: 0 0 0 3px var(--glow);
+  }
+  .field input[type="date"]::-webkit-calendar-picker-indicator {
+    filter: invert(0.6);
+    cursor: pointer;
+  }
+  .field select option { background: var(--surface2); }
+
+  /* Full-width field */
+  .field-full { grid-column: 1 / -1; }
+
+  /* Primary button */
+  .btn-primary {
+    width: 100%;
+    padding: 12px;
+    background: linear-gradient(135deg, var(--accent), var(--accent2));
+    color: #fff;
+    border: none;
+    border-radius: 10px;
+    font-size: 1rem;
+    font-weight: 600;
+    cursor: pointer;
+    box-shadow: 0 0 20px var(--glow);
+    transition: opacity .2s, transform .1s;
+    margin-top: 4px;
+  }
+  .btn-primary:hover:not(:disabled) { opacity: .88; }
+  .btn-primary:active:not(:disabled) { transform: scale(.98); }
+  .btn-primary:disabled { opacity: .4; cursor: not-allowed; }
+
+  /* Loading state */
+  .spinner {
+    display: inline-block;
+    width: 16px; height: 16px;
+    border: 2px solid rgba(255,255,255,.3);
+    border-top-color: #fff;
+    border-radius: 50%;
+    animation: spin .7s linear infinite;
+    margin-right: 6px;
+    vertical-align: middle;
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  /* Filter chips */
+  .filter-chips {
+    display: flex;
+    gap: 8px;
+    margin-bottom: 16px;
+    flex-wrap: wrap;
+  }
+  .chip {
+    padding: 5px 14px;
+    border-radius: 20px;
+    font-size: 0.82rem;
+    font-weight: 500;
+    cursor: pointer;
+    border: 1px solid var(--border);
+    background: var(--surface2);
+    color: var(--text2);
+    transition: all .15s;
+    user-select: none;
+  }
+  .chip:hover { border-color: var(--accent); color: var(--text); }
+  .chip.active { background: var(--accent); border-color: var(--accent); color: #fff; box-shadow: 0 0 12px var(--glow); }
+  .chip[data-tag="night"].active  { background: var(--night-color); border-color: var(--night-color); box-shadow: 0 0 12px rgba(124,106,247,.4); }
+  .chip[data-tag="noon"].active   { background: var(--noon-color);  border-color: var(--noon-color);  box-shadow: 0 0 12px rgba(247,165,68,.4); }
+  .chip[data-tag="saturday"].active { background: var(--sat-color); border-color: var(--sat-color);   box-shadow: 0 0 12px rgba(68,201,160,.4); }
+
+  /* Slot list */
+  .slot-list {
+    max-height: 360px;
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    padding-right: 4px;
+  }
+  .slot-list::-webkit-scrollbar { width: 5px; }
+  .slot-list::-webkit-scrollbar-track { background: transparent; }
+  .slot-list::-webkit-scrollbar-thumb { background: var(--border); border-radius: 4px; }
+
+  .slot-item {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 12px 14px;
+    cursor: pointer;
+    transition: border-color .15s, box-shadow .15s;
+    user-select: none;
+  }
+  .slot-item:hover { border-color: var(--accent); }
+  .slot-item.checked {
+    border-color: var(--accent);
+    background: rgba(79,142,247,.08);
+    box-shadow: 0 0 12px var(--glow);
+  }
+  .slot-item input[type="checkbox"] { display: none; }
+  .slot-check {
+    width: 18px; height: 18px;
+    border: 2px solid var(--border);
+    border-radius: 5px;
+    flex-shrink: 0;
+    display: flex; align-items: center; justify-content: center;
+    transition: all .15s;
+    font-size: 11px;
+  }
+  .slot-item.checked .slot-check {
+    background: var(--accent);
+    border-color: var(--accent);
+    color: #fff;
+  }
+  .slot-label { flex: 1; font-size: 0.9rem; }
+  .slot-tag {
+    font-size: 0.72rem;
+    font-weight: 600;
+    padding: 3px 8px;
+    border-radius: 12px;
+    flex-shrink: 0;
+  }
+  .tag-night    { background: rgba(124,106,247,.2); color: var(--night-color); }
+  .tag-noon     { background: rgba(247,165,68,.2);  color: var(--noon-color); }
+  .tag-saturday { background: rgba(68,201,160,.2);  color: var(--sat-color); }
+
+  .empty-state {
+    text-align: center;
+    padding: 32px;
+    color: var(--text2);
+    font-size: 0.9rem;
+    line-height: 1.8;
+  }
+  .empty-state .big { font-size: 2rem; display: block; margin-bottom: 8px; }
+
+  /* Message section */
+  .style-tabs {
+    display: flex;
+    gap: 6px;
+    margin-bottom: 14px;
+  }
+  .style-tab {
+    flex: 1;
+    padding: 8px;
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    color: var(--text2);
+    font-size: 0.82rem;
+    font-weight: 500;
+    cursor: pointer;
+    text-align: center;
+    transition: all .15s;
+    user-select: none;
+  }
+  .style-tab:hover { border-color: var(--accent); color: var(--text); }
+  .style-tab.active { border-color: var(--accent); color: var(--accent); background: rgba(79,142,247,.08); }
+
+  .message-output {
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 16px;
+    min-height: 120px;
+    font-size: 0.88rem;
+    line-height: 1.8;
+    color: var(--text2);
+    white-space: pre-wrap;
+    word-break: break-word;
+    font-family: inherit;
+    margin-bottom: 12px;
+  }
+  .message-output.has-content { color: var(--text); }
+
+  .btn-copy {
+    width: 100%;
+    padding: 10px;
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    color: var(--text);
+    font-size: 0.88rem;
+    font-weight: 500;
+    cursor: pointer;
+    transition: all .15s;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+  }
+  .btn-copy:hover { border-color: var(--accent); color: var(--accent); }
+  .btn-copy.copied { border-color: var(--sat-color); color: var(--sat-color); }
+
+  .select-all-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 12px;
+  }
+  .select-all-row span { font-size: 0.82rem; color: var(--text2); }
+  .link-btn {
+    background: none;
+    border: none;
+    color: var(--accent);
+    font-size: 0.82rem;
+    cursor: pointer;
+    text-decoration: underline;
+    padding: 0;
+  }
+
+  /* Results section hidden by default */
+  #results-section { display: none; }
+  #results-section.show { display: block; }
+</style>
+</head>
+<body>
+<div class="container">
+
+  <!-- Header -->
+  <div class="header">
+    <h1>📅 Calendar Scheduler</h1>
+    <p>Google カレンダーの空き時間を確認して、日程調整メッセージを作成</p>
+  </div>
+
+  <!-- Auth Banner -->
+  <div class="auth-banner" id="auth-banner">
+    <div class="icon">🔑</div>
+    <p>Googleカレンダーと連携するには認証が必要です。<br>下のボタンからGoogleアカウントにログインしてください。</p>
+    <a href="/auth" class="auth-btn">Googleでログイン</a>
+  </div>
+
+  <!-- Settings Card -->
+  <div class="card" id="settings-card">
+    <div class="card-title">⚙️ 検索設定</div>
+
+    <div class="form-grid">
+      <div class="field">
+        <label>開始日</label>
+        <input type="date" id="date-from">
+      </div>
+      <div class="field">
+        <label>終了日</label>
+        <input type="date" id="date-to">
+      </div>
+      <div class="field">
+        <label>所要時間</label>
+        <select id="duration">
+          <option value="30">30分</option>
+          <option value="60" selected>60分（1時間）</option>
+          <option value="90">90分（1.5時間）</option>
+          <option value="120">120分（2時間）</option>
+        </select>
+      </div>
+      <div class="field">
+        <label>時間帯モード</label>
+        <select id="mode">
+          <option value="all">まとめて（夜＋昼＋土曜）</option>
+          <option value="night">🌙 夜 18〜22時</option>
+          <option value="weekday_noon">☀️ 平日昼 11〜14時</option>
+          <option value="saturday_eve">🗓 土曜夕方 16〜22時</option>
+        </select>
+      </div>
+    </div>
+
+    <button class="btn-primary" id="search-btn" onclick="searchFreeSlots()">
+      空き時間を確認
+    </button>
+  </div>
+
+  <!-- Results Section -->
+  <div id="results-section">
+
+    <!-- Candidates Card -->
+    <div class="card">
+      <div class="card-title">📋 空き時間の候補</div>
+
+      <div class="filter-chips">
+        <div class="chip active" data-tag="all" onclick="setFilter('all')">すべて</div>
+        <div class="chip" data-tag="night"    onclick="setFilter('night')">🌙 夜</div>
+        <div class="chip" data-tag="noon"     onclick="setFilter('noon')">☀️ 昼</div>
+        <div class="chip" data-tag="saturday" onclick="setFilter('saturday')">🗓 土曜</div>
+      </div>
+
+      <div class="select-all-row">
+        <span id="slot-count">0件</span>
+        <button class="link-btn" onclick="toggleSelectAll()">すべて選択 / 解除</button>
+      </div>
+
+      <div class="slot-list" id="slot-list">
+        <div class="empty-state">
+          <span class="big">🔍</span>
+          設定を入力して「空き時間を確認」を押してください
+        </div>
+      </div>
+    </div>
+
+    <!-- Message Card -->
+    <div class="card">
+      <div class="card-title">✉️ メッセージ生成</div>
+
+      <div class="style-tabs">
+        <div class="style-tab active" data-style="business" onclick="setStyle('business')">ビジネス丁寧</div>
+        <div class="style-tab" data-style="casual"   onclick="setStyle('casual')">カジュアル</div>
+        <div class="style-tab" data-style="simple"   onclick="setStyle('simple')">シンプル</div>
+      </div>
+
+      <div class="message-output" id="message-output">チェックした候補からメッセージが生成されます</div>
+
+      <button class="btn-copy" id="copy-btn" onclick="copyMessage()">
+        📋 コピー
+      </button>
+    </div>
+
+  </div>
+</div>
+
+<script>
+  // ── State ────────────────────────────────────────────────────────────────────
+  let allSlots = [];
+  let checkedIds = new Set();
+  let currentFilter = 'all';
+  let currentStyle = 'business';
+  let currentMessage = '';
+
+  // ── Init ─────────────────────────────────────────────────────────────────────
+  (async function init() {
+    setDefaultDates();
+    try {
+      const res = await fetch('/api/status');
+      const { authenticated } = await res.json();
+      if (!authenticated) {
+        document.getElementById('auth-banner').classList.add('show');
+        document.getElementById('search-btn').disabled = true;
+      }
+    } catch (e) { /* ignore */ }
+  })();
+
+  function setDefaultDates() {
+    const today = new Date();
+    const twoWeeks = new Date(today.getTime() + 14 * 86400000);
+    document.getElementById('date-from').value = fmt(today);
+    document.getElementById('date-to').value   = fmt(twoWeeks);
+  }
+
+  function fmt(d) {
+    return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+  }
+
+  // ── Search ───────────────────────────────────────────────────────────────────
+  async function searchFreeSlots() {
+    const dateFrom = document.getElementById('date-from').value;
+    const dateTo   = document.getElementById('date-to').value;
+    const duration = parseInt(document.getElementById('duration').value);
+    const mode     = document.getElementById('mode').value;
+
+    if (!dateFrom || !dateTo) { alert('開始日と終了日を入力してください'); return; }
+    if (dateFrom > dateTo)    { alert('終了日は開始日以降にしてください'); return; }
+
+    const btn = document.getElementById('search-btn');
+    btn.disabled = true;
+    btn.innerHTML = '<span class="spinner"></span>確認中...';
+
+    try {
+      const res = await fetch('/api/freebusy', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ dateFrom, dateTo, duration, mode }),
+      });
+
+      if (res.status === 401) {
+        document.getElementById('auth-banner').classList.add('show');
+        return;
+      }
+
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'エラーが発生しました');
+
+      allSlots = data.slots;
+      checkedIds.clear();
+      document.getElementById('results-section').classList.add('show');
+      renderSlots();
+      updateMessage();
+    } catch (err) {
+      alert(`エラー: ${err.message}`);
+    } finally {
+      btn.disabled = false;
+      btn.innerHTML = '空き時間を確認';
+    }
+  }
+
+  // ── Render slots ─────────────────────────────────────────────────────────────
+  function renderSlots() {
+    const list = document.getElementById('slot-list');
+    const visible = currentFilter === 'all'
+      ? allSlots
+      : allSlots.filter(s => s.tag === currentFilter);
+
+    document.getElementById('slot-count').textContent = `${visible.length}件`;
+
+    if (visible.length === 0) {
+      list.innerHTML = `<div class="empty-state"><span class="big">😴</span>この時間帯に空き時間はありませんでした</div>`;
+      return;
+    }
+
+    list.innerHTML = visible.map((slot, i) => {
+      const id = `slot-${slot.start}`;
+      const isChecked = checkedIds.has(slot.start);
+      const tagLabel = { night: '🌙夜', noon: '☀️昼', saturday: '🗓土曜' }[slot.tag] || '';
+      return `
+        <div class="slot-item${isChecked ? ' checked' : ''}" onclick="toggleSlot('${slot.start}')">
+          <div class="slot-check">${isChecked ? '✓' : ''}</div>
+          <div class="slot-label">${slot.label}</div>
+          <div class="slot-tag tag-${slot.tag}">${tagLabel}</div>
+        </div>`;
+    }).join('');
+  }
+
+  function toggleSlot(startKey) {
+    if (checkedIds.has(startKey)) {
+      checkedIds.delete(startKey);
+    } else {
+      checkedIds.add(startKey);
+    }
+    renderSlots();
+    updateMessage();
+  }
+
+  function toggleSelectAll() {
+    const visible = currentFilter === 'all'
+      ? allSlots
+      : allSlots.filter(s => s.tag === currentFilter);
+    const allChecked = visible.every(s => checkedIds.has(s.start));
+    if (allChecked) {
+      visible.forEach(s => checkedIds.delete(s.start));
+    } else {
+      visible.forEach(s => checkedIds.add(s.start));
+    }
+    renderSlots();
+    updateMessage();
+  }
+
+  // ── Filter ───────────────────────────────────────────────────────────────────
+  function setFilter(tag) {
+    currentFilter = tag;
+    document.querySelectorAll('.chip').forEach(c => {
+      c.classList.toggle('active', c.dataset.tag === tag);
+    });
+    renderSlots();
+  }
+
+  // ── Style tabs ───────────────────────────────────────────────────────────────
+  function setStyle(style) {
+    currentStyle = style;
+    document.querySelectorAll('.style-tab').forEach(t => {
+      t.classList.toggle('active', t.dataset.style === style);
+    });
+    updateMessage();
+  }
+
+  // ── Message ──────────────────────────────────────────────────────────────────
+  async function updateMessage() {
+    const selected = allSlots.filter(s => checkedIds.has(s.start));
+    const output = document.getElementById('message-output');
+
+    if (selected.length === 0) {
+      output.textContent = 'チェックした候補からメッセージが生成されます';
+      output.classList.remove('has-content');
+      currentMessage = '';
+      return;
+    }
+
+    try {
+      const res = await fetch('/api/message', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ slots: selected, style: currentStyle }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error);
+      currentMessage = data.message;
+      output.textContent = data.message;
+      output.classList.add('has-content');
+    } catch (err) {
+      output.textContent = `エラー: ${err.message}`;
+    }
+  }
+
+  // ── Copy ─────────────────────────────────────────────────────────────────────
+  async function copyMessage() {
+    if (!currentMessage) return;
+    try {
+      await navigator.clipboard.writeText(currentMessage);
+    } catch {
+      // Fallback for older browsers
+      const ta = document.createElement('textarea');
+      ta.value = currentMessage;
+      ta.style.position = 'fixed';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.focus(); ta.select();
+      document.execCommand('copy');
+      document.body.removeChild(ta);
+    }
+    const btn = document.getElementById('copy-btn');
+    btn.textContent = '✅ コピーしました！';
+    btn.classList.add('copied');
+    setTimeout(() => {
+      btn.innerHTML = '📋 コピー';
+      btn.classList.remove('copied');
+    }, 2000);
+  }
+</script>
+</body>
+</html>
