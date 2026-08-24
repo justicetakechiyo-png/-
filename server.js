@@ -113,6 +113,12 @@ app.post('/api/freebusy', async (req, res) => {
     res.json({ slots });
   } catch (err) {
     console.error(err);
+    if (err.message?.includes('invalid_grant') || err.message?.includes('Token has been expired')) {
+      // トークン期限切れ → 削除して再認証を促す
+      if (fs.existsSync(TOKEN_PATH)) fs.unlinkSync(TOKEN_PATH);
+      oauth2Client.setCredentials({});
+      return res.status(401).json({ error: 'not_authenticated' });
+    }
     res.status(500).json({ error: err.message });
   }
 });
@@ -162,14 +168,18 @@ function buildWindowsForDay(dateStr, mode) {
 
   const windows = [];
 
-  if (mode === 'night' || mode === 'all') {
-    windows.push(makeWindow(18, 22, 'night'));
-  }
-  if ((mode === 'weekday_noon' || mode === 'all') && dow >= 1 && dow <= 5) {
-    windows.push(makeWindow(11, 14, 'noon'));
-  }
-  if ((mode === 'saturday_eve' || mode === 'all') && dow === 6) {
-    windows.push(makeWindow(16, 22, 'saturday'));
+  if (mode === 'anytime') {
+    windows.push(makeWindow(9, 22, 'anytime'));
+  } else {
+    if (mode === 'night' || mode === 'all') {
+      windows.push(makeWindow(18, 22, 'night'));
+    }
+    if ((mode === 'weekday_noon' || mode === 'all') && dow >= 1 && dow <= 5) {
+      windows.push(makeWindow(11, 14, 'noon'));
+    }
+    if ((mode === 'saturday_eve' || mode === 'all') && dow === 6) {
+      windows.push(makeWindow(16, 22, 'saturday'));
+    }
   }
 
   return windows;
@@ -266,21 +276,33 @@ function computeFreeSlots(dateFrom, dateTo, durationMin, mode, busyIntervals) {
 
 // ── Message generation ────────────────────────────────────────────────────────
 
+function groupByDay(slots) {
+  const map = new Map();
+  for (const slot of slots) {
+    const spaceIdx = slot.label.indexOf(' ');
+    const day  = slot.label.slice(0, spaceIdx);
+    const time = slot.label.slice(spaceIdx + 1);
+    if (!map.has(day)) map.set(day, []);
+    map.get(day).push(time);
+  }
+  return [...map.entries()].map(([day, times]) => `${day} ${times.join('、')}`);
+}
+
 function generateMessage(slots, style) {
-  const labels = slots.map(s => s.label);
+  const grouped = groupByDay(slots);
 
   if (style === 'business') {
-    const list = labels.map(l => `・${l}`).join('\n');
+    const list = grouped.map(l => `・${l}`).join('\n');
     return `お世話になっております。\n日程のご調整をお願いしたく、以下の候補日程をご提案申し上げます。\n\n${list}\n\nご都合のよろしい日程をお知らせいただけますと幸いです。\n何卒よろしくお願い申し上げます。`;
   }
 
   if (style === 'casual') {
-    const list = labels.map(l => `✔ ${l}`).join('\n');
+    const list = grouped.map(l => `[x] ${l}`).join('\n');
     return `お疲れさまです！\n以下の日程はいかがでしょうか？\n\n${list}\n\nご都合いかがですか？`;
   }
 
   // simple
-  const list = labels.join('\n');
+  const list = grouped.join('\n');
   return `候補日程：\n\n${list}`;
 }
 

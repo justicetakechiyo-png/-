@@ -255,6 +255,7 @@
   .tag-night    { background: rgba(124,106,247,.2); color: var(--night-color); }
   .tag-noon     { background: rgba(247,165,68,.2);  color: var(--noon-color); }
   .tag-saturday { background: rgba(68,201,160,.2);  color: var(--sat-color); }
+  .tag-anytime  { background: rgba(79,142,247,.2);  color: var(--accent); }
 
   .empty-state {
     text-align: center;
@@ -387,6 +388,7 @@
         <label>時間帯モード</label>
         <select id="mode">
           <option value="all">まとめて（夜＋昼＋土曜）</option>
+          <option value="anytime">🕐 いつでも（毎日 9〜22時）</option>
           <option value="night">🌙 夜 18〜22時</option>
           <option value="weekday_noon">☀️ 平日昼 11〜14時</option>
           <option value="saturday_eve">🗓 土曜夕方 16〜22時</option>
@@ -537,7 +539,7 @@
     list.innerHTML = visible.map((slot, i) => {
       const id = `slot-${slot.start}`;
       const isChecked = checkedIds.has(slot.start);
-      const tagLabel = { night: '🌙夜', noon: '☀️昼', saturday: '🗓土曜' }[slot.tag] || '';
+      const tagLabel = { night: '🌙夜', noon: '☀️昼', saturday: '🗓土曜', anytime: '🕐終日' }[slot.tag] || '';
       return `
         <div class="slot-item${isChecked ? ' checked' : ''}" onclick="toggleSlot('${slot.start}')">
           <div class="slot-check">${isChecked ? '✓' : ''}</div>
